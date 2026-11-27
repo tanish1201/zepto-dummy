@@ -1,12 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowDown, ArrowLeft, ArrowRight, Check, ChevronDown, Clock3, MapPin, Menu,
+  ArrowLeft, ArrowRight, Check, ChevronDown, Clock3, MapPin, Menu,
   Minus, PackageCheck, Plus, Search, ShieldCheck, ShoppingBag, Sparkles, X,
 } from "lucide-react";
 import { api, ApiError, type CartItem, type Customer, type Order, type Product } from "./api";
 
 const CART_ID_KEY = "swiftcart.guest-cart";
 const money = (amount: number) => `₹${amount.toFixed(0)}`;
+const categoryVisuals = [
+  { emoji: "🍋", image: "/images/market-produce.jpg" },
+  { emoji: "🥕", image: "/images/market-basket.jpg" },
+  { emoji: "🥐", image: "/images/fresh-bread.jpg" },
+  { emoji: "🥛", image: "/images/milk-dairy.jpg" },
+  { emoji: "🍿", image: "/images/coffee-beans.jpg" },
+  { emoji: "🧃", image: "/images/citrus-drink.jpg" },
+  { emoji: "🧴", image: "" },
+];
+
+function productImage(product: Product) {
+  if (product.category === "Dairy") return "/images/milk-dairy.jpg";
+  if (product.category === "Fruits" || product.category === "Vegetables") return "/images/market-produce.jpg";
+  if (product.category === "Bakery") return "/images/fresh-bread.jpg";
+  if (product.category === "Drinks") return product.id.includes("coffee") ? "/images/coffee-beans.jpg" : "/images/citrus-drink.jpg";
+  if (product.category === "Snacks") return "/images/market-basket.jpg";
+  return "";
+}
 
 function createId() {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -182,7 +200,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <div className="topline"><Sparkles size={14} /> Your neighborhood store, at your door <span>•</span> Free delivery over ₹499</div>
+      <div className="topline"><Sparkles size={13} /> THE GOOD THINGS, CLOSE BY <span>•</span> Free delivery over ₹499</div>
       <header className="site-header">
         <button className="brand" onClick={() => { setCategory("All"); setQuery(""); }} aria-label="SwiftCart home">
           <span className="brand-mark"><ShoppingBag size={21} strokeWidth={2.8} /></span>
@@ -220,25 +238,23 @@ export default function App() {
         ) : (
           <>
             <section className="hero">
-              <div className="hero-copy">
-                <span className="hero-kicker"><span className="live-dot" /> THE QUICKER WAY TO STOCK UP</span>
-                <h1>Your everyday,<br /><em>extraordinary.</em></h1>
-                <p>Fresh picks and little joys, brought to your doorstep in a flash.</p>
-                <button className="hero-cta" onClick={() => document.getElementById("shop")?.scrollIntoView({ behavior: "smooth" })}>Shop the good stuff <ArrowDown size={16} /></button>
-                <div className="hero-footnote"><span><Check size={14} /> Freshness first</span><span><Check size={14} /> No-fuss checkout</span></div>
-              </div>
-              <div className="hero-art" aria-hidden="true">
-                <img className="hero-illustration" src="/swiftcart-hero.svg" alt="" />
-                <div className="hero-float-card hero-delivery-card">
-                  <span className="hero-float-icon"><Clock3 size={16} /></span>
-                  <span><strong>12 min</strong><small>at your doorstep</small></span>
+              <div className="hero-layout">
+                <div className="hero-copy">
+                  <span className="hero-kicker"><span className="live-dot" /> YOUR NEIGHBOURHOOD, WELL STOCKED</span>
+                  <h1>Good food.<br /><em>Good mood.</em></h1>
+                  <p>The everyday things you love, chosen with care and at your door in about 12 minutes.</p>
+                  <button className="hero-cta" onClick={() => document.getElementById("shop")?.scrollIntoView({ behavior: "smooth" })}>Explore the market <ArrowRight size={16} /></button>
+                  <div className="hero-footnote"><span><Check size={14} /> Fresh, always</span><span><Check size={14} /> Here in a hurry</span></div>
+                  <div className="hero-rating"><span className="rating-stars">★★★★★</span><span><strong>Loved around the corner</strong><small>Your local favourites, delivered with care</small></span></div>
                 </div>
-                <div className="hero-float-card hero-fresh-card">
-                  <span className="fresh-sparkle"><Sparkles size={15} /></span>
-                  <span><strong>Picked fresh</strong><small>just for today</small></span>
+                <div className="hero-art" aria-label="Fresh market produce">
+                  <img className="hero-illustration" src="/images/market-produce.jpg" alt="Fresh seasonal produce at the neighbourhood market" />
+                  <div className="hero-image-caption"><span>MARKET FRESH</span><span>01 / EVERYDAY</span></div>
+                  <div className="hero-float-card hero-delivery-card"><span className="hero-float-icon"><Clock3 size={16} /></span><span><strong>About 12 min</strong><small>from us to you</small></span></div>
+                  <div className="hero-float-card hero-fresh-card"><span className="fresh-sparkle"><Sparkles size={15} /></span><span><strong>Picked today</strong><small>the freshest of the bunch</small></span></div>
                 </div>
               </div>
-              <div className="hero-bottom"><span>THE LITTLE THINGS, RIGHT ON TIME.</span><span>SCROLL TO DISCOVER ↓</span></div>
+              <div className="hero-bottom"><span>THE NEIGHBOURHOOD MARKET, REIMAGINED.</span><span>SCROLL TO DISCOVER ↓</span></div>
             </section>
 
             <section className="promise-row" aria-label="Store benefits">
@@ -249,20 +265,26 @@ export default function App() {
 
             <section className="shop-section" id="shop">
               <div className="section-heading">
-                <div><p className="eyebrow">A GOOD PLACE TO START</p><h2>Find your kind of <em>fresh.</em></h2></div>
-                <button className="text-link" onClick={() => { setCategory("All"); setQuery(""); }}>See everything <ArrowRight size={16} /></button>
+                <div><p className="eyebrow">A LITTLE OF EVERYTHING</p><h2>Meet your <em>market.</em></h2></div>
+                <button className="text-link" onClick={() => { setCategory("All"); setQuery(""); }}>Shop all <ArrowRight size={16} /></button>
               </div>
               <div className="category-list">
-                <button className={`category-pill ${category === "All" ? "selected" : ""}`} onClick={() => setCategory("All")}><span>✦</span> Everything</button>
+                <button className={`category-pill ${category === "All" ? "selected" : ""}`} onClick={() => setCategory("All")}><span className="category-emoji">✳</span> Everything</button>
                 {categories.map((name, index) => (
                   <button className={`category-pill ${category === name ? "selected" : ""}`} key={name} onClick={() => setCategory(name)}>
-                    <span>{["🍋", "🥕", "🥐", "🥛", "🍿", "🧃", "🧴"][index % 7]}</span>{name}
+                    <span className="category-emoji">{categoryVisuals[index % categoryVisuals.length].emoji}</span>{name}
                   </button>
                 ))}
               </div>
 
+              <section className="market-edit" aria-label="Market edit">
+                <div className="market-edit-copy"><p className="eyebrow">IN SEASON, IN YOUR NEIGHBOURHOOD</p><h2>A little closer<br />to <em>the good stuff.</em></h2><p>Peak-season fruit, crisp greens and the staples you reach for every day. Picked with care, delivered with a little love.</p><button className="market-edit-link" onClick={() => { setCategory("Fruits"); document.getElementById("product-grid")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>Shop the fresh picks <ArrowRight size={16} /></button></div>
+                <img src="/images/market-basket.jpg" alt="A colourful basket of market produce" loading="lazy" />
+                <span className="market-edit-stamp">GOOD<br />GROWS<br />HERE</span>
+              </section>
+
               <div className="section-heading product-heading">
-                <div><p className="eyebrow">{query ? "FRESH FINDS" : "LOVED AROUND THE CORNER"}</p><h2>{filteredTitle}</h2></div>
+                <div><p className="eyebrow">{query ? "FRESH FINDS" : "PICKED FOR YOUR PATCH"}</p><h2>{filteredTitle}</h2></div>
                 <div className="carousel-arrows"><button aria-label="Previous products" onClick={() => document.getElementById("product-grid")?.scrollBy({ left: -320, behavior: "smooth" })}><ArrowLeft size={17} /></button><button aria-label="Next products" onClick={() => document.getElementById("product-grid")?.scrollBy({ left: 320, behavior: "smooth" })}><ArrowRight size={17} /></button></div>
               </div>
               {notice && <div className="notice" role="status">{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={15} /></button></div>}
@@ -273,10 +295,11 @@ export default function App() {
                     <article className="product-card" key={product.id}>
                       <div className="product-art" style={{ backgroundColor: product.color }}>
                         {product.mrp > product.price && <span className="discount-tag">{Math.round((1 - product.price / product.mrp) * 100)}% OFF</span>}
-                        <span className="product-emoji" aria-hidden="true">{product.emoji}</span>
+                        {productImage(product) ? <img className="product-photo" src={productImage(product)} alt="" loading="lazy" /> : <span className="product-emoji" aria-hidden="true">{product.emoji}</span>}
                         <span className="product-brand">{product.brand}</span>
                       </div>
                       <div className="product-info">
+                        <span className="product-shelf">{product.category}</span>
                         <p className="product-name">{product.name}</p>
                         <p className="product-size">{product.quantity}</p>
                         <div className="product-buy"><span><strong>{money(product.price)}</strong>{product.mrp > product.price && <del>{money(product.mrp)}</del>}</span>
@@ -290,7 +313,7 @@ export default function App() {
                 {!visibleProducts.length && <div className="empty-results"><span>🧺</span><strong>Nothing on this shelf just yet.</strong><p>Try a different search or category.</p></div>}
               </div>
             </section>
-            <section className="bottom-note"><span className="note-star">✳</span><p>A little more time for <em>the good stuff.</em></p><span>MADE FOR YOUR EVERYDAY.</span></section>
+            <section className="bottom-note"><span className="note-star">✳</span><p>Life's busy. Your shopping <em>shouldn't be.</em></p><span>MADE FOR YOUR EVERYDAY.</span></section>
           </>
         )}
       </main>
