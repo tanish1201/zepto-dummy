@@ -20,6 +20,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - name: Validate VM deployment Compose
+        run: docker compose --env-file infra/azure-vm/.env.example -f infra/azure-vm/compose.yaml config --quiet
       - name: Check service JavaScript syntax
         shell: bash
         run: |

@@ -37,16 +37,15 @@ Browse the catalog, keep quantities in the Redis-backed cart, verify a phone num
 
 Configure an SMS OTP provider, production Razorpay keys and webhook endpoint, TLS, managed secrets, service authentication, database backups, distributed rate limits, delivery-zone/stock validation, observability, and operational order/fulfilment workflows. Do not use test keys, development secrets, or local database credentials outside local development.
 
-## Azure AKS deployment preparation
+## Azure VM deployment preparation
 
-The starter includes container build files and AKS manifests under `infra/azure`. The Bicep template provisions **only** a basic Azure Container Registry and a single-node AKS cluster in the selected resource group. AKS worker nodes, registry storage, networking, and load balancers incur Azure charges; check current Central India pricing and set a budget alert before provisioning. Delete the resource group when finished testing if you no longer need it.
+The VM deployment uses Docker Compose and Caddy for HTTPS. It does not create Azure resources or managed databases: you provide the VM, DNS name, and existing managed MySQL, MongoDB-compatible database, PostgreSQL, and Redis endpoints.
 
-The template does **not** create production databases. Before deploying workloads, provision managed MySQL, MongoDB-compatible storage, PostgreSQL, and Redis, then configure the connection strings below. Do not expose local Compose databases to the internet or reuse local passwords in Azure.
+1. Create a supported Linux VM (Ubuntu 22.04/24.04 recommended), install Docker Engine and the Docker Compose plugin, and allow inbound TCP ports **22** (restrict to your IP), **80**, and **443** in its Network Security Group. Do not open application or database ports publicly.
+2. Point a DNS name to the VM's public IP. Caddy obtains and renews a TLS certificate automatically, so the DNS record and inbound ports 80/443 must work before starting the deployment.
+3. Clone the private repository to the VM. Copy `infra/azure-vm/.env.example` to `infra/azure-vm/.env`, fill in TLS-enabled connection strings for your **existing** managed databases, and generate independent application secrets with `openssl rand -hex 32`. Keep this file private (`chmod 600 infra/azure-vm/.env`); never commit it.
+4. Ensure the managed database firewalls allow only the VM's outbound IP. Use TLS and least-privilege database users. URL-encode special characters in connection-string credentials.
+5. Run `./infra/azure-vm/deploy.sh`. It builds the app images on the VM and starts them. Only Caddy publishes ports; internal APIs and database connections are not exposed as inbound VM ports.
+6. Check service status with `docker compose --env-file infra/azure-vm/.env -f infra/azure-vm/compose.yaml ps` and logs with `docker compose --env-file infra/azure-vm/.env -f infra/azure-vm/compose.yaml logs --tail=100`.
 
-1. Sign in with `az login`, select the intended subscription, and create a resource group in `centralindia`.
-2. Deploy `infra/azure/aks.bicep`, then attach the resulting ACR to AKS (`az aks update --attach-acr`) and fetch cluster credentials.
-3. Build and push each service image with `services/Dockerfile`, passing its workspace name as `--build-arg SERVICE=<workspace>`; build the storefront with `apps/web/Dockerfile`. Tag images with the ACR login server.
-4. Update the image names in `infra/azure/k8s/kustomization.yaml` to the ACR login server. Create the Kubernetes secrets referenced in `workloads.yaml` from managed database connection strings and strong runtime secrets, then apply `kubectl apply -k infra/azure/k8s`.
-5. Check rollout and pod health with `kubectl -n swiftcart get deployments,pods,services`. The web LoadBalancer address serves the app and proxies `/api` to the internal Gateway.
-
-The AKS manifest is a **single-node staging baseline**, not a production high-availability setup. Configure multiple appropriately sized nodes, autoscaling, ingress/TLS, monitoring, network restrictions/private database access, backups, and secret rotation before production. Identity intentionally refuses OTP requests in production until an SMS provider is integrated; configure that first for a usable deployed sign-in/checkout flow. Razorpay remains disabled unless all three Razorpay values are provisioned as Kubernetes secrets.
+The current Identity service does **not** integrate a production SMS provider and intentionally refuses OTP requests in `NODE_ENV=production`; implement and configure that integration before using real customer sign-in. Razorpay is enabled only when the key ID, key secret, and webhook secret are configured. Configure its public webhook at `https://<your-domain>/api/v1/payments/webhooks/razorpay` for `payment.captured`. The catalog is still seeded in code; inventory reservations, fulfilment, backups, monitoring, secret-manager integration, and high availability need further work before production.
