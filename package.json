@@ -1,0 +1,27 @@
+{
+  "name": "swiftcart",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "services/api-gateway",
+    "services/identity",
+    "services/catalog",
+    "services/cart",
+    "services/orders",
+    "services/payment"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n gateway,identity,catalog,cart,orders,payment,web -c blue,magenta,green,yellow,red,white,cyan \"npm:dev:gateway\" \"npm:dev:identity\" \"npm:dev:catalog\" \"npm:dev:cart\" \"npm:dev:orders\" \"npm:dev:payment\" \"npm:dev:web\"",
+    "dev:gateway": "npm --workspace services/api-gateway run dev",
+    "dev:identity": "npm --workspace services/identity run dev",
+    "dev:catalog": "npm --workspace services/catalog run dev",
+    "dev:cart": "npm --workspace services/cart run dev",
+    "dev:orders": "npm --workspace services/orders run dev",
+    "dev:payment": "npm --workspace services/payment run dev",
+    "dev:web": "npm --workspace apps/web run dev",
+    "build": "npm --workspace apps/web run build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}

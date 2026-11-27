@@ -1,0 +1,12 @@
+{
+  "name": "@swiftcart/payment",
+  "private": true,
+  "scripts": {
+    "dev": "node --env-file=../../.env --watch src/index.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.16.3"
+  }
+}

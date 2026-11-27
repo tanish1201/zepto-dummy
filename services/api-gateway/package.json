@@ -1,0 +1,11 @@
+{
+  "name": "@swiftcart/api-gateway",
+  "private": true,
+  "scripts": {
+    "dev": "node --env-file=../../.env --watch src/index.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "http-proxy-middleware": "^3.0.5"
+  }
+}

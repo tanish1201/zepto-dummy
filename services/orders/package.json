@@ -1,0 +1,12 @@
+{
+  "name": "@swiftcart/orders",
+  "private": true,
+  "scripts": {
+    "dev": "node --env-file=../../.env --watch src/index.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "mongodb": "^6.19.0"
+  }
+}

@@ -1,0 +1,437 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: swiftcart-config
+data:
+  NODE_ENV: production
+  MYSQL_HOST: mysql.example.database.azure.com
+  MYSQL_PORT: "3306"
+  MYSQL_DATABASE: swiftcart_identity
+  MYSQL_USER: swiftcart_admin
+  MONGODB_DATABASE: swiftcart
+  CATALOG_URL: http://catalog:4002
+  IDENTITY_URL: http://identity:4001
+  CART_URL: http://cart:4003
+  ORDERS_URL: http://orders:4004
+  PAYMENT_URL: http://payment:4005
+  GATEWAY_PORT: "4000"
+  IDENTITY_PORT: "4001"
+  CATALOG_PORT: "4002"
+  CART_PORT: "4003"
+  ORDERS_PORT: "4004"
+  PAYMENT_PORT: "4005"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api-gateway
+  template:
+    metadata:
+      labels:
+        app: api-gateway
+    spec:
+      containers:
+        - name: api-gateway
+          image: swiftcart-api-gateway
+          ports:
+            - containerPort: 4000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 4000
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 4000
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-gateway
+spec:
+  selector:
+    app: api-gateway
+  ports:
+    - port: 4000
+      targetPort: 4000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: identity
+  template:
+    metadata:
+      labels:
+        app: identity
+    spec:
+      containers:
+        - name: identity
+          image: swiftcart-identity
+          envFrom:
+            - configMapRef:
+                name: swiftcart-config
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: swiftcart-identity-secrets
+                  key: jwt-secret
+            - name: OTP_HASH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: swiftcart-identity-secrets
+                  key: otp-hash-secret
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: swiftcart-identity-secrets
+                  key: mysql-password
+          ports:
+            - containerPort: 4001
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 4001
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 4001
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity
+spec:
+  selector:
+    app: identity
+  ports:
+    - port: 4001
+      targetPort: 4001
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalog
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: catalog
+  template:
+    metadata:
+      labels:
+        app: catalog
+    spec:
+      containers:
+        - name: catalog
+          image: swiftcart-catalog
+          envFrom:
+            - configMapRef:
+                name: swiftcart-config
+          ports:
+            - containerPort: 4002
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 4002
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 4002
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: catalog
+spec:
+  selector:
+    app: catalog
+  ports:
+    - port: 4002
+      targetPort: 4002
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cart
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cart
+  template:
+    metadata:
+      labels:
+        app: cart
+    spec:
+      containers:
+        - name: cart
+          image: swiftcart-cart
+          envFrom:
+            - configMapRef:
+                name: swiftcart-config
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: swiftcart-cart-secrets
+                  key: jwt-secret
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: swiftcart-cart-secrets
+                  key: redis-url
+          ports:
+            - containerPort: 4003
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 4003
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 4003
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cart
+spec:
+  selector:
+    app: cart
+  ports:
+    - port: 4003
+      targetPort: 4003
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: orders
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: orders
+  template:
+    metadata:
+      labels:
+        app: orders
+    spec:
+      containers:
+        - name: orders
+          image: swiftcart-orders
+          envFrom:
+            - configMapRef:
+                name: swiftcart-config
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: swiftcart-orders-secrets
+                  key: jwt-secret
+            - name: SERVICE_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: swiftcart-orders-secrets
+                  key: service-auth-secret
+            - name: MONGODB_URI
+              valueFrom:
+                secretKeyRef:
+                  name: swiftcart-orders-secrets
+                  key: mongodb-uri
+          ports:
+            - containerPort: 4004
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 4004
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 4004
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: orders
+spec:
+  selector:
+    app: orders
+  ports:
+    - port: 4004
+      targetPort: 4004
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payment
+  template:
+    metadata:
+      labels:
+        app: payment
+    spec:
+      containers:
+        - name: payment
+          image: swiftcart-payment
+          envFrom:
+            - configMapRef:
+                name: swiftcart-config
+          env:
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: swiftcart-payment-secrets
+                  key: jwt-secret
+            - name: SERVICE_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: swiftcart-payment-secrets
+                  key: service-auth-secret
+            - name: PAYMENT_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: swiftcart-payment-secrets
+                  key: payment-database-url
+            - name: RAZORPAY_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: swiftcart-payment-secrets
+                  key: razorpay-key-id
+                  optional: true
+            - name: RAZORPAY_KEY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: swiftcart-payment-secrets
+                  key: razorpay-key-secret
+                  optional: true
+            - name: RAZORPAY_WEBHOOK_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: swiftcart-payment-secrets
+                  key: razorpay-webhook-secret
+                  optional: true
+          ports:
+            - containerPort: 4005
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 4005
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 4005
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment
+spec:
+  selector:
+    app: payment
+  ports:
+    - port: 4005
+      targetPort: 4005
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: swiftcart-web
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8080
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  type: LoadBalancer
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 8080
