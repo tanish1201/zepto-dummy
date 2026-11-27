@@ -1,4 +1,82 @@
 services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: swiftcart_identity
+      MYSQL_USER: swiftcart
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ../mysql/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uswiftcart -p\"$${MYSQL_PASSWORD}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  mongodb:
+    image: mongo:8
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGODB_ROOT_USERNAME:?Set MONGODB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGODB_ROOT_PASSWORD:?Set MONGODB_ROOT_PASSWORD}
+    volumes:
+      - mongo_data:/data/db
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --username
+        - ${MONGODB_ROOT_USERNAME:?Set MONGODB_ROOT_USERNAME}
+        - --password
+        - ${MONGODB_ROOT_PASSWORD:?Set MONGODB_ROOT_PASSWORD}
+        - --authenticationDatabase
+        - admin
+        - --eval
+        - db.adminCommand('ping').ok
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly yes --requirepass "$${REDIS_PASSWORD}"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: swiftcart_payments
+      POSTGRES_USER: swiftcart
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../postgres/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U swiftcart -d swiftcart_payments"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
   api-gateway:
     build:
       context: ../..
@@ -43,10 +121,10 @@ services:
     environment:
       NODE_ENV: production
       IDENTITY_PORT: "4001"
-      MYSQL_HOST: ${MYSQL_HOST:?Set MYSQL_HOST}
-      MYSQL_PORT: ${MYSQL_PORT:-3306}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-swiftcart_identity}
-      MYSQL_USER: ${MYSQL_USER:?Set MYSQL_USER}
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: swiftcart_identity
+      MYSQL_USER: swiftcart
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       OTP_HASH_SECRET: ${OTP_HASH_SECRET:?Set OTP_HASH_SECRET}
@@ -59,6 +137,9 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+    depends_on:
+      mysql:
+        condition: service_healthy
 
   catalog:
     build:
@@ -89,7 +170,7 @@ services:
       NODE_ENV: production
       CART_PORT: "4003"
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
-      REDIS_URL: ${REDIS_URL:?Set REDIS_URL}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379
     expose:
       - "4003"
     restart: unless-stopped
@@ -99,6 +180,9 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+    depends_on:
+      redis:
+        condition: service_healthy
 
   orders:
     build:
@@ -111,8 +195,8 @@ services:
       ORDERS_PORT: "4004"
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       SERVICE_AUTH_SECRET: ${SERVICE_AUTH_SECRET:?Set SERVICE_AUTH_SECRET}
-      MONGODB_URI: ${MONGODB_URI:?Set MONGODB_URI}
-      MONGODB_DATABASE: ${MONGODB_DATABASE:-swiftcart}
+      MONGODB_URI: mongodb://${MONGODB_ROOT_USERNAME:?Set MONGODB_ROOT_USERNAME}:${MONGODB_ROOT_PASSWORD:?Set MONGODB_ROOT_PASSWORD}@mongodb:27017/swiftcart?authSource=admin
+      MONGODB_DATABASE: swiftcart
       CATALOG_URL: http://catalog:4002
     expose:
       - "4004"
@@ -126,6 +210,8 @@ services:
     depends_on:
       catalog:
         condition: service_healthy
+      mongodb:
+        condition: service_healthy
 
   payment:
     build:
@@ -138,10 +224,7 @@ services:
       PAYMENT_PORT: "4005"
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       SERVICE_AUTH_SECRET: ${SERVICE_AUTH_SECRET:?Set SERVICE_AUTH_SECRET}
-      PAYMENT_DATABASE_URL: ${PAYMENT_DATABASE_URL:?Set PAYMENT_DATABASE_URL}
-      RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
-      RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
-      RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      PAYMENT_DATABASE_URL: postgres://swiftcart:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/swiftcart_payments
       CATALOG_URL: http://catalog:4002
       ORDERS_URL: http://orders:4004
     expose:
@@ -157,6 +240,8 @@ services:
       catalog:
         condition: service_healthy
       orders:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
 
   web:
@@ -194,5 +279,9 @@ services:
         condition: service_healthy
 
 volumes:
+  mysql_data:
+  mongo_data:
+  redis_data:
+  postgres_data:
   caddy_data:
   caddy_config:

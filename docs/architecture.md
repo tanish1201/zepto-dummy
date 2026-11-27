@@ -6,9 +6,9 @@ Build a mobile-first quick-commerce storefront for customers to find nearby stoc
 
 ## Current implementation scope
 
-The runnable starter in this repository is an initial vertical slice, not the complete target architecture below. It includes a React/TypeScript storefront and separate Node.js/Express processes for the Gateway, Identity, Catalog, Cart, Orders, and Payment. Identity uses MySQL; Orders uses MongoDB; Cart uses Redis; Payment uses PostgreSQL. Catalog data is seeded in code for the prototype. Checkout supports COD and optional Razorpay checkout; Razorpay credentials are required to enable online payments.
+The runnable starter in this repository is an initial vertical slice, not the complete target architecture below. It includes a React/TypeScript storefront and separate Node.js/Express processes for the Gateway, Identity, Catalog, Cart, Orders, and Payment. Identity uses MySQL; Orders uses MongoDB; Cart uses Redis; Payment uses PostgreSQL. Catalog data is seeded in code for the prototype. Checkout supports COD and a development-only simulated payment that records `DEMO_PAID` without contacting a payment provider or charging money. Real Razorpay integration is disabled.
 
-Inventory reservations, payment reconciliation via the configured signed webhook (`/api/v1/payments/webhooks/razorpay`), fulfilment, notifications, and a production OTP delivery provider need further production hardening. The target architecture remains the destination; do not treat these prototype boundaries or seeded data as production-ready. See [README.md](../README.md) for local and Azure VM run instructions and limitations.
+Inventory reservations, a real payment provider, fulfilment, notifications, and a production OTP delivery provider need further production hardening. The target architecture remains the destination; do not treat these prototype boundaries or seeded data as production-ready. See [README.md](../README.md) for local and Azure VM run instructions and limitations.
 
 ### Initial assumptions
 

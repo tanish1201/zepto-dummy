@@ -7,7 +7,7 @@ COMPOSE_FILE="$ROOT_DIR/infra/azure-vm/compose.yaml"
 
 if [ ! -f "$ENV_FILE" ]; then
   echo "Missing deployment environment file: $ENV_FILE" >&2
-  echo "Copy infra/azure-vm/.env.example to infra/azure-vm/.env and configure managed services." >&2
+  echo "Copy infra/azure-vm/.env.example to infra/azure-vm/.env and set the domain and unique secrets." >&2
   exit 1
 fi
 

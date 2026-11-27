@@ -18,21 +18,9 @@ export type Order = {
   orderNumber: string;
   total: number;
   status: string;
-  paymentMethod: "COD" | "RAZORPAY";
+  paymentMethod: "COD" | "DEMO";
+  paymentStatus: "PAY_ON_DELIVERY" | "DEMO_PAID";
   items: Array<{ name: string; quantity: number }>;
-};
-export type PaymentIntent = {
-  attemptId: string;
-  providerOrderId: string;
-  keyId: string;
-  amount: number;
-  currency: string;
-  total: number;
-};
-export type RazorpayConfirmation = {
-  razorpay_order_id: string;
-  razorpay_payment_id: string;
-  razorpay_signature: string;
 };
 
 const API_URL = import.meta.env.VITE_API_URL || "/api/v1";
@@ -76,17 +64,12 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ phone, otp }),
     }),
-  paymentMethods: () => request<{ codEnabled: boolean; razorpayEnabled: boolean }>("/payments/methods"),
-  createPayment: (token: string, items: CartItem[], address: Record<string, string>, idempotencyKey: string) =>
-    request<PaymentIntent>("/payments/create", {
+  paymentMethods: () => request<{ codEnabled: boolean; demoPaymentEnabled: boolean }>("/payments/methods"),
+  completeDemoPayment: (token: string, items: CartItem[], address: Record<string, string>, idempotencyKey: string) =>
+    request<{ order: Order; paymentStatus: "DEMO_PAID" }>("/payments/demo", {
       method: "POST",
       headers: { "Idempotency-Key": idempotencyKey },
       body: JSON.stringify({ items, address }),
-    }, token),
-  verifyPayment: (token: string, attemptId: string, confirmation: RazorpayConfirmation) =>
-    request<{ order: Order; paymentStatus: "PAID" }>("/payments/verify", {
-      method: "POST",
-      body: JSON.stringify({ attemptId, ...confirmation }),
     }, token),
   placeOrder: (token: string, items: CartItem[], address: Record<string, string>, idempotencyKey: string) =>
     request<{ order: Order }>("/orders", {

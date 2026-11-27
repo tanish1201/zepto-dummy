@@ -79,7 +79,7 @@ async function saveOrder({ customerId, idempotencyKey, paymentMethod, paymentRef
     idempotencyKey,
     status: "CONFIRMED",
     paymentMethod,
-    paymentStatus: paymentMethod === "COD" ? "PAY_ON_DELIVERY" : "PAID",
+    paymentStatus: paymentMethod === "COD" ? "PAY_ON_DELIVERY" : "DEMO_PAID",
     ...(paymentReference ? { paymentReference } : {}),
     currency: snapshot.currency,
     items: snapshot.items,
@@ -192,7 +192,7 @@ app.post("/internal", async (req, res) => {
     const result = await saveOrder({
       customerId,
       idempotencyKey,
-      paymentMethod: "RAZORPAY",
+      paymentMethod: "DEMO",
       paymentReference,
       snapshot,
     });
@@ -201,13 +201,13 @@ app.post("/internal", async (req, res) => {
   } catch (error) {
     if (error.code === 11000) {
       const existing = await orders.findOne({ customerId, idempotencyKey });
-      if (existing?.paymentMethod === "RAZORPAY" && existing.paymentReference === paymentReference) {
+      if (existing?.paymentMethod === "DEMO" && existing.paymentReference === paymentReference) {
         return res.status(200).json({ order: publicOrder(existing), duplicate: true });
       }
       if (existing) return res.status(409).json({ error: "This checkout key was already used for a different order." });
     }
-    console.error("Could not save verified payment order:", error.message);
-    return res.status(503).json({ error: "Unable to confirm the paid order right now." });
+    console.error("Could not save demo payment order:", error.message);
+    return res.status(503).json({ error: "Unable to confirm the demo-paid order right now." });
   }
 });
 

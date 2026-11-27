@@ -3,28 +3,10 @@ import {
   ArrowDown, ArrowLeft, ArrowRight, Check, ChevronDown, Clock3, MapPin, Menu,
   Minus, PackageCheck, Plus, Search, ShieldCheck, ShoppingBag, Sparkles, X,
 } from "lucide-react";
-import { api, ApiError, type CartItem, type Customer, type Order, type Product, type RazorpayConfirmation } from "./api";
+import { api, ApiError, type CartItem, type Customer, type Order, type Product } from "./api";
 
 const CART_ID_KEY = "swiftcart.guest-cart";
 const money = (amount: number) => `₹${amount.toFixed(0)}`;
-let razorpayScriptPromise: Promise<void> | null = null;
-
-function loadRazorpay() {
-  if (window.Razorpay) return Promise.resolve();
-  if (!razorpayScriptPromise) {
-    razorpayScriptPromise = new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = "https://checkout.razorpay.com/v1/checkout.js";
-      script.onload = () => resolve();
-      script.onerror = () => {
-        razorpayScriptPromise = null;
-        reject(new Error("Could not load secure online checkout. Please try cash on delivery."));
-      };
-      document.body.appendChild(script);
-    });
-  }
-  return razorpayScriptPromise;
-}
 
 function getCartId() {
   let id = localStorage.getItem(CART_ID_KEY);
@@ -43,9 +25,8 @@ export default function App() {
   const [cartId] = useState(getCartId);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [token, setToken] = useState<string | undefined>();
-  const [onlinePaymentEnabled, setOnlinePaymentEnabled] = useState(false);
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<"COD" | "RAZORPAY">("COD");
-  const [pendingPayment, setPendingPayment] = useState<{ attemptId: string; confirmation: RazorpayConfirmation } | null>(null);
+  const [demoPaymentEnabled, setDemoPaymentEnabled] = useState(false);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<"COD" | "DEMO">("COD");
   const checkoutKey = useRef(crypto.randomUUID());
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
@@ -73,8 +54,8 @@ export default function App() {
 
   useEffect(() => {
     api.paymentMethods()
-      .then((methods) => setOnlinePaymentEnabled(methods.razorpayEnabled))
-      .catch(() => setOnlinePaymentEnabled(false));
+      .then((methods) => setDemoPaymentEnabled(methods.demoPaymentEnabled))
+      .catch(() => setDemoPaymentEnabled(false));
   }, []);
 
   useEffect(() => {
@@ -121,24 +102,9 @@ export default function App() {
   function finishOrder(savedOrder: Order) {
     setOrder(savedOrder);
     setCart([]);
-    setPendingPayment(null);
     checkoutKey.current = crypto.randomUUID();
     setPanel(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  async function confirmOnlinePayment(attemptId: string, confirmation: RazorpayConfirmation) {
-    if (!token) return;
-    setPendingPayment({ attemptId, confirmation });
-    setBusy(true);
-    try {
-      const result = await api.verifyPayment(token, attemptId, confirmation);
-      finishOrder(result.order);
-    } catch (error) {
-      showError(error);
-    } finally {
-      setBusy(false);
-    }
   }
 
   async function submitPhone(event: React.FormEvent<HTMLFormElement>) {
@@ -190,35 +156,12 @@ export default function App() {
     setBusy(true);
     setNotice("");
     try {
-      if (pendingPayment) {
-        await confirmOnlinePayment(pendingPayment.attemptId, pendingPayment.confirmation);
-        return;
-      }
       if (selectedPaymentMethod === "COD") {
         const result = await api.placeOrder(token, cart, address, checkoutKey.current);
         finishOrder(result.order);
       } else {
-        const intent = await api.createPayment(token, cart, address, checkoutKey.current);
-        await loadRazorpay();
-        if (!window.Razorpay) throw new Error("Secure online checkout is unavailable. Please try again.");
-        const checkoutWidget = new window.Razorpay({
-          key: intent.keyId,
-          order_id: intent.providerOrderId,
-          amount: intent.amount,
-          currency: intent.currency,
-          name: "SwiftCart",
-          description: "Everyday essentials",
-          prefill: { name: address.name, contact: address.phone },
-          theme: { color: "#315c45" },
-          handler: (confirmation) => { void confirmOnlinePayment(intent.attemptId, confirmation); },
-          modal: { ondismiss: () => setBusy(false) },
-        });
-        checkoutWidget.on("payment.failed", (result) => {
-          setNotice(result.error?.description || "Payment wasn't completed. You can retry or choose cash on delivery.");
-          setBusy(false);
-        });
-        checkoutWidget.open();
-        setBusy(false);
+        const result = await api.completeDemoPayment(token, cart, address, checkoutKey.current);
+        finishOrder(result.order);
       }
     } catch (error) {
       showError(error);
@@ -262,8 +205,8 @@ export default function App() {
             <div className="success-icon"><PackageCheck size={36} /></div>
             <p className="eyebrow">ORDER ON ITS WAY</p>
             <h1>You're all set, {customer?.phone ? "friend" : "there"}.</h1>
-            <p>Your order <strong>{order.orderNumber}</strong> is confirmed. {order.paymentMethod === "COD" ? `Pay ${money(order.total)} when it arrives.` : "Your online payment is confirmed."}</p>
-            <div className="success-meta"><span><Clock3 size={17} /> We’ll share updates as it moves</span><span><ShieldCheck size={17} /> {order.paymentMethod === "COD" ? "Cash on delivery" : "Paid securely online"}</span></div>
+            <p>Your order <strong>{order.orderNumber}</strong> is confirmed. {order.paymentMethod === "COD" ? `Pay ${money(order.total)} when it arrives.` : "Demo payment successful — no real payment was taken."}</p>
+            <div className="success-meta"><span><Clock3 size={17} /> We’ll share updates as it moves</span><span><ShieldCheck size={17} /> {order.paymentMethod === "COD" ? "Cash on delivery" : "Demo only — not charged"}</span></div>
             <button className="primary-button" onClick={() => setOrder(null)}>Back to shopping <ArrowRight size={17} /></button>
           </section>
         ) : (
@@ -376,14 +319,15 @@ export default function App() {
             <div className="input-row"><div><label htmlFor="city">CITY</label><input id="city" required minLength={2} value={address.city} onChange={(event) => setAddress({ ...address, city: event.target.value })} placeholder="Bengaluru" /></div><div><label htmlFor="postal">POSTAL CODE</label><input id="postal" required minLength={3} value={address.postalCode} onChange={(event) => setAddress({ ...address, postalCode: event.target.value })} placeholder="560038" /></div></div>
             <p className="payment-label">PAYMENT METHOD</p>
             <div className="payment-options">
-              <button type="button" className={`payment-option ${selectedPaymentMethod === "COD" ? "payment-option-selected" : ""}`} onClick={() => setSelectedPaymentMethod("COD")} aria-pressed={selectedPaymentMethod === "COD"} disabled={Boolean(pendingPayment)}>
+              <button type="button" className={`payment-option ${selectedPaymentMethod === "COD" ? "payment-option-selected" : ""}`} onClick={() => setSelectedPaymentMethod("COD")} aria-pressed={selectedPaymentMethod === "COD"}>
                 <span className="payment-radio">{selectedPaymentMethod === "COD" ? "✓" : ""}</span><span><strong>Cash on delivery</strong><small>Pay {money(subtotal + deliveryFee)} when it arrives</small></span><span className="cash-icon">₹</span>
               </button>
-              <button type="button" className={`payment-option ${selectedPaymentMethod === "RAZORPAY" ? "payment-option-selected" : ""}`} onClick={() => setSelectedPaymentMethod("RAZORPAY")} aria-pressed={selectedPaymentMethod === "RAZORPAY"} disabled={!onlinePaymentEnabled || Boolean(pendingPayment)}>
-                <span className="payment-radio">{selectedPaymentMethod === "RAZORPAY" ? "✓" : ""}</span><span><strong>UPI, cards & more</strong><small>{pendingPayment ? "Payment received — confirm your order" : onlinePaymentEnabled ? "Secure checkout with Razorpay" : "Online payments not configured yet"}</small></span><span className="razorpay-mark">R</span>
+              <button type="button" className={`payment-option ${selectedPaymentMethod === "DEMO" ? "payment-option-selected" : ""}`} onClick={() => setSelectedPaymentMethod("DEMO")} aria-pressed={selectedPaymentMethod === "DEMO"} disabled={!demoPaymentEnabled}>
+                <span className="payment-radio">{selectedPaymentMethod === "DEMO" ? "✓" : ""}</span><span><strong>Online payment (demo)</strong><small>{demoPaymentEnabled ? "Simulates success; no real charge" : "Demo payment is disabled in production"}</small></span><span className="demo-payment-mark">✓</span>
               </button>
             </div>
-            <div className="cart-bottom checkout-bottom"><div className="price-line total-line"><strong>{selectedPaymentMethod === "COD" ? "Total due on delivery" : "Pay securely now"}</strong><strong>{money(subtotal + deliveryFee)}</strong></div><button className="primary-button full-button" disabled={busy || cart.length === 0}>{busy ? (selectedPaymentMethod === "COD" ? "Placing your order..." : pendingPayment ? "Confirming your order..." : "Opening secure checkout...") : pendingPayment ? "Retry order confirmation" : selectedPaymentMethod === "COD" ? "Place my order" : "Continue to payment"} <ArrowRight size={17} /></button><p className="safe-note"><ShieldCheck size={15} /> Your payment details stay yours</p></div>
+            {selectedPaymentMethod === "DEMO" && <p className="demo-payment-warning">Demo only: this confirms an order but does not contact a bank or charge money.</p>}
+            <div className="cart-bottom checkout-bottom"><div className="price-line total-line"><strong>{selectedPaymentMethod === "COD" ? "Total due on delivery" : "Demo total"}</strong><strong>{money(subtotal + deliveryFee)}</strong></div><button className="primary-button full-button" disabled={busy || cart.length === 0}>{busy ? (selectedPaymentMethod === "COD" ? "Placing your order..." : "Confirming demo payment...") : selectedPaymentMethod === "COD" ? "Place my order" : "Pay now (demo)"} <ArrowRight size={17} /></button><p className="safe-note"><ShieldCheck size={15} /> {selectedPaymentMethod === "COD" ? "Safe and secure checkout" : "No real payment is processed"}</p></div>
           </form>}
           {notice && panel !== "cart" && <div className="panel-notice" role="alert">{notice}</div>}
         </aside>
