@@ -228,13 +228,15 @@ export default function App() {
                 <div className="hero-footnote"><span><Check size={14} /> Freshness first</span><span><Check size={14} /> No-fuss checkout</span></div>
               </div>
               <div className="hero-art" aria-hidden="true">
-                <div className="hero-orbit orbit-one" /><div className="hero-orbit orbit-two" />
-                <div className="hero-sticker sticker-fast"><Clock3 size={17} /><span>QUICK<br />PICKS</span></div>
-                <div className="hero-sticker sticker-fresh"><Sparkles size={16} /><span>GOOD &<br />FRESH</span></div>
-                <div className="hero-bag"><div className="bag-handle" /><span className="bag-logo">swift<br />cart</span></div>
-                <div className="floating-item item-milk">🥛</div><div className="floating-item item-orange">🍊</div>
-                <div className="floating-item item-leaf">🥬</div><div className="floating-item item-bread">🥖</div>
-                <div className="hero-shadow" />
+                <img className="hero-illustration" src="/swiftcart-hero.svg" alt="" />
+                <div className="hero-float-card hero-delivery-card">
+                  <span className="hero-float-icon"><Clock3 size={16} /></span>
+                  <span><strong>12 min</strong><small>at your doorstep</small></span>
+                </div>
+                <div className="hero-float-card hero-fresh-card">
+                  <span className="fresh-sparkle"><Sparkles size={15} /></span>
+                  <span><strong>Picked fresh</strong><small>just for today</small></span>
+                </div>
               </div>
               <div className="hero-bottom"><span>THE LITTLE THINGS, RIGHT ON TIME.</span><span>SCROLL TO DISCOVER ↓</span></div>
             </section>

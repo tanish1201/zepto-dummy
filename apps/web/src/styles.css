@@ -8,3 +8,27 @@
 .payment-label{font-size:8px;letter-spacing:.11em;font-weight:700;color:#73786e;margin:17px 0 8px}.payment-options{display:grid;gap:8px}.payment-option{width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:1px solid #e1e4dc;background:#fff;border-radius:4px;padding:11px 12px}.payment-option-selected{border-color:#9bb39a;background:#f5f8f2}.payment-option:disabled{cursor:not-allowed;opacity:.62}.payment-option>span:nth-child(2){flex:1}.payment-option strong,.payment-option small{display:block}.payment-option strong{font-size:10px}.payment-option small{font-size:9px;color:#82867b;margin-top:4px}.payment-option .payment-radio{width:17px;height:17px;flex:none;display:grid;place-items:center;color:#fff;background:#4d7652;border:1px solid #b9c9b5;border-radius:50%;font-size:10px}.payment-option:not(.payment-option-selected) .payment-radio{background:transparent}.demo-payment-mark{font-family:Manrope,sans-serif;font-weight:800;font-size:14px;color:#416849;border:1px solid #dfe5db;border-radius:50%;width:26px;height:26px;display:grid;place-items:center}
 
 .demo-payment-warning{background:#fff6d8;border:1px solid #eee2b8;border-radius:4px;padding:9px 10px;color:#6c5a27;font-size:9px;line-height:1.5;margin:10px 0 0}
+
+.hero-art{perspective:1100px;transform-style:preserve-3d}
+.hero-illustration{width:100%;height:100%;object-fit:contain;overflow:visible;transform:rotateY(-8deg) rotateX(3deg);transform-style:preserve-3d;filter:drop-shadow(0 22px 22px #284a3220);animation:hero-float 6s ease-in-out infinite;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.hero-art:hover .hero-illustration{transform:rotateY(-13deg) rotateX(5deg) translate3d(-4px,-7px,22px) scale(1.025)}
+.hero-float-card{position:absolute;z-index:3;display:flex;align-items:center;gap:9px;padding:10px 13px;background:#fffdf1e8;border:1px solid #ffffffd9;border-radius:13px;box-shadow:0 12px 30px #233c2c1c;backdrop-filter:blur(12px);animation:card-float 5s ease-in-out infinite}
+.hero-float-card strong,.hero-float-card small{display:block;white-space:nowrap}
+.hero-float-card strong{font-size:11px;letter-spacing:-.02em;color:#294a36}
+.hero-float-card small{margin-top:3px;font-size:8px;color:#7a8174}
+.hero-delivery-card{top:44px;right:0;transform:translateZ(46px)}
+.hero-fresh-card{bottom:44px;left:0;animation-delay:-2.3s}
+.hero-float-icon,.fresh-sparkle{width:30px;height:30px;display:grid;place-items:center;border-radius:10px;background:#e8f1df;color:#467249}
+.fresh-sparkle{background:#fff0d3;color:#b07135}
+.product-card{perspective:900px;transform-style:preserve-3d;transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s}
+.product-card:hover{transform:translateY(-5px) rotateX(2deg);box-shadow:0 16px 30px #293e2218}
+.product-art{isolation:isolate;background-image:radial-gradient(ellipse at 50% 84%,#ffffff72,transparent 58%)}
+.product-art:after{width:112px;height:112px;top:17px;box-shadow:inset -12px -10px 24px #4960440d,0 13px 22px #384b3010;transform:translateZ(6px)}
+.product-emoji{transform:translateZ(30px);filter:drop-shadow(0 13px 8px #3c49343b);transition:transform .28s cubic-bezier(.2,.8,.2,1),filter .28s}
+.product-card:hover .product-emoji{transform:translate3d(0,-5px,42px) scale(1.09) rotate(-5deg);filter:drop-shadow(0 17px 9px #3c493445)}
+.product-brand{backdrop-filter:blur(7px);box-shadow:0 4px 12px #253c2510}
+@keyframes hero-float{0%,100%{translate:0 0}50%{translate:0 -7px}}
+@keyframes card-float{0%,100%{translate:0 0}50%{translate:0 -5px}}
+@media(max-width:760px){.site-header{position:relative}.hero-art{width:350px;height:263px;right:0;top:155px;opacity:.92;transform:scale(.88);transform-origin:top right}.hero-delivery-card{top:16px;right:8px}.hero-fresh-card{bottom:20px;left:10px}.hero-float-card{padding:8px 10px}.hero-float-icon,.fresh-sparkle{width:26px;height:26px}}
+@media(max-width:380px){.hero-art{width:320px;height:240px;right:0;top:174px;transform:scale(.82)}}
+@media(prefers-reduced-motion:reduce){.hero-illustration,.hero-float-card{animation:none}.hero-art:hover .hero-illustration,.product-card:hover .product-emoji{transform:none}.product-card,.product-emoji{transition:none}}
